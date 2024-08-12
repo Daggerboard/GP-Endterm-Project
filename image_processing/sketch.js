@@ -2,21 +2,65 @@
 // COURSERA GRAPHICS PROGRAMMING
 /////////////////////////////////////
 var video;
+var button;
+var snapshotTaken = false
+var buffer
+var image_width = 160
+var image_height = 120
+var snapshot_x = 50
+var snapshot_y = 50
 
 function setup() {
-    createCanvas(640, 480);
-    pixelDensity(1);
+    createCanvas(1000, 800);
+    // pixelDensity(1);
     video = createCapture(VIDEO);
+    //video.size(160,120);
     video.hide();
+    button = createButton("Snapshot")
+    button.mouseClicked(takeSnapshot)
+    button.size(100,50)
+    button.position(width/2,0)
+    buffer = createImage(image_width,image_height)
+
 }
 ////////////////////////////////////
 function draw() {
-    background(125);
+    background(255);
+    textFont('Callibri',15)
+    
+    if(snapshotTaken == false)
+    {
+        push()
+        text("Webcam Footage",snapshot_x,snapshot_y-10)
+        // translate(width,0)
+        // scale(-1,1)
+        image(video, snapshot_x, snapshot_y,image_width,image_height,true);
+        pop()
+    }
+    else
+    {
+        image(buffer,snapshot_x,snapshot_y,image_width,image_height)
+        drawTextCaptions()
+        greyscale(buffer)
+    }
+    
 
-    // code to flip image over so it look like a proper mirror
-    // imageMode(CENTER);
-    // translate(width/2, height/2);
-    // scale(-1,1,1);
+}
 
-    image(video, 0, 0);
+function takeSnapshot()
+{
+    snapshotTaken = true
+    buffer = video.get()
+    button.hide()
+}
+
+function greyscale(buffer)
+{
+
+}
+
+function drawTextCaptions()
+{
+    text("Captured Image",snapshot_x,snapshot_y-10)
+    text("Greyscaled + Brightness",snapshot_x + image_width+20,snapshot_y-10)
 }
