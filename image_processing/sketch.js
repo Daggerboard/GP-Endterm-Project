@@ -74,6 +74,9 @@ function draw()
             channelFilter(snapshot,"RED",snapshot_x,snapshot_y + y_modifier,true)
             channelFilter(snapshot,"GREEN",snapshot_x + x_modifier,snapshot_y + y_modifier,true)
             channelFilter(snapshot,"BLUE",snapshot_x + 2*(x_modifier),snapshot_y + y_modifier,true)
+
+            //base snapshot
+            image(snapshot,snapshot_x,snapshot_y+3*y_modifier,image_width,image_height,true)
             
             drawOnce = false
         }
@@ -265,6 +268,10 @@ function drawTextCaptions()
     text("Colour Space 1",snapshot_x + x_modifier,snapshot_y-10+3*(y_modifier))
     text("Colour Space 2",snapshot_x + 2*x_modifier,snapshot_y-10+3*(y_modifier))
     
+    text("Face detection",snapshot_x,snapshot_y-10+4*(y_modifier))
+    text("Colour Space Threshold",snapshot_x + x_modifier,snapshot_y-10+4*(y_modifier))
+    text("Colour Space Threshold",snapshot_x + 2*x_modifier,snapshot_y-10+4*(y_modifier))
+
 }
 
 function redrawSliderVal()
