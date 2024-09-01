@@ -15,12 +15,16 @@ var x_modifier = image_width + 20
 var y_modifier = image_height + 40
 var button_x
 var button_y 
+var bgs_button
+var timer_textField
+var textField_button
 
 var red_threshold_slider
 var green_threshold_slider
 var blue_threshold_slider
 var channel1_slider
 var channel2_slider
+var bgs_slider
 
 var classifier = objectdetect.frontalface
 var scaleFactor = 1.2
@@ -29,26 +33,59 @@ var faceImg
 var faces
 
 var frame = 0
+var timer = 120
 var redraw = false
+
+var matrix = [
+    [1/16,2/16,1/16],
+    [2/16,4/16,2/16],
+    [1/16,2/16,1/16]
+]
+
+var bgs_toggle = false
+var currImg
+var backImg
+var diffImg
+
+// var matrix = [
+//     [1/256,4/256,6/256,4/256,1/256],
+//     [4/256,16/256,24/256,16/256,4/256],
+//     [6/256,24/256,36/256,24/256,6/256],
+//     [4/256,16/256,24/256,16/256,4/256],
+//     [1/256,4/256,6/256,4/256,1/256]
+// ]
 
 var toggleMode
 
 function setup() 
 {
     background(255);
-    createCanvas(1000, 800);
-    button_x = width/2+100
-    button_y = 100
-    // pixelDensity(1);
+    createCanvas(1280, 800);
+
+    //control button location
+    button_x = 640
+    button_y = snapshot_y + 2*(y_modifier)+image_height
     
     snapshot = createImage(image_width,image_height)
     video = createCapture(VIDEO);
     video.hide();
+
+    //buttons init
     button = createButton("Snapshot")
     button.mouseClicked(takeSnapshot)
     button.size(100,50)
     button.position(button_x,button_y)
-    //buffer = createImage(image_width,image_height)
+
+    bgs_button = createButton("Toggle")
+    bgs_button.mouseClicked(toggleBGS)
+    bgs_button.size(100,50)
+    bgs_button.position(800,snapshot_y + 2*(y_modifier)+image_height)
+
+    textField_button = createButton('Enter')
+    textField_button.position(button_x+button.width+20,button_y-70)
+    textField_button.mouseClicked(enterNewTimer)
+
+    //sliders init
     red_threshold_slider = createSlider(0,255,125)
     red_threshold_slider.position(snapshot_x ,snapshot_y+2*(y_modifier)+image_height)
     green_threshold_slider = createSlider(0,255,125)
@@ -60,95 +97,132 @@ function setup()
     channel2_slider = createSlider(0,255,125)
     channel2_slider.position(snapshot_x+2*x_modifier,snapshot_y + 4*(y_modifier)+image_height)
 
+    bgs_slider = createSlider(0,255,125)
+    bgs_slider.position(640,snapshot_y + 2*(y_modifier)+image_height)    
+    bgs_slider.hide()
+
+    //textfield init
+    timer_textField = createInput('2','number')
+    timer_textField.attribute('placeholder','enter in sec')
+    timer_textField.position(button_x,button_y-70)
+    timer_textField.size(button.width)
+
+    //face detection init
     faceImg = createImage(image_width,image_height)
     detector = new objectdetect.detector(image_width,image_height,scaleFactor,classifier)
+    
+    //draw text headers
     drawTextCaptions()
 }
 
 ////////////////////////////////////
 function draw() 
 {
-    // translate(width,0)
-    // scale(-1,1)
-
-    redrawSliderVal()
-
-    image(video, snapshot_x, snapshot_y,image_width,image_height,true);
-    
-    // faceDetection(video)
-    switch(toggleMode)
-    {
-        case 2:
-            faceDetection(video,2)
-            break
-        case 3:
-            faceDetection(video,3)
-            break
-        case 5:
-            faceDetection(video,5)
-            break
-    }
-
-    if(snapshotTaken)
+    //if the bgs is toggled,show only the bgs
+    if(bgs_toggle)
     {   
-        frame += 1
-        if(frame == 120)
-        {
-            frame = 0
-            redraw = true
-        }
-        if(drawOnce)
-        {
-            //base snapshot
-            image(snapshot,snapshot_x+x_modifier,snapshot_y,image_width,image_height,true)
-            
-            //greyscale + brightness
-            greyscale(snapshot,true)
-            
-            //rgb channel
-            channelFilter(snapshot,"RED",snapshot_x,snapshot_y + y_modifier,true)
-            channelFilter(snapshot,"GREEN",snapshot_x + x_modifier,snapshot_y + y_modifier,true)
-            channelFilter(snapshot,"BLUE",snapshot_x + 2*(x_modifier),snapshot_y + y_modifier,true)
-
-            //base snapshot re
-            image(snapshot,snapshot_x,snapshot_y+3*y_modifier,image_width,image_height,true)
-
-            //color space swaps
-            rgbToCMY(snapshot,snapshot_x + x_modifier,snapshot_y+3*y_modifier,true)
-            rgbToHSV(snapshot,snapshot_x + 2*x_modifier,snapshot_y+3*y_modifier,true)
-
-
-            drawOnce = false
-        }
-        
-        if(redraw)
-        {
-            //rgb thresholding
-            var buffer = channelFilter(snapshot,"RED",0,0,false)
-            buffer = threshold(buffer,red_threshold_slider,snapshot_x,snapshot_y + 2*y_modifier,true)
-            var buffer = channelFilter(snapshot,"GREEN",0,0,false)
-            buffer = threshold(buffer,green_threshold_slider,snapshot_x+x_modifier,snapshot_y + 2*y_modifier,true)
-            var buffer = channelFilter(snapshot,"BLUE",0,0,false)
-            buffer = threshold(buffer,blue_threshold_slider,snapshot_x+2*x_modifier,snapshot_y + 2*y_modifier,true)
-            
-            //space thresholding
-            var buffer = rgbToCMY(snapshot,0,0,false)
-            buffer = threshold(buffer,channel1_slider,snapshot_x+x_modifier,snapshot_y+4*y_modifier,true)
-            var buffer = rgbToHSV(snapshot,0,0,false)
-            buffer = threshold(buffer,channel2_slider,snapshot_x+2*x_modifier,snapshot_y+4*y_modifier,true)
-
-            redraw = false
-        }
-
-        
-        // snapshotTaken = false
+        backgroundSubtraction(video)
     }
+    //else show the main functions
+    else
+    {
+        //redraw the slider val to show the updated slider.val
+        redrawSliderVal()
+
+        //show the camera capture
+        image(video, snapshot_x, snapshot_y,image_width,image_height,true);
+        
+        //handle the current face detection mode
+        switch(toggleMode)
+        {
+            case 2:
+                //regular detection
+                faceDetection(video,"NORMAL")
+                break
+            case 3:
+                //greyscaled detection
+                faceDetection(video,"GREYSCALE")
+                break
+            case 4:
+                //blur detection
+                faceDetection(video,"BLUR")
+                break
+            case 5:
+                //hsv detection
+                faceDetection(video,"HSV")
+                break
+            case 6:
+                //pixelate detection
+                faceDetection(video,"PIXELATE")
+            
+        }
+        
+        //if the snapshot has been taken
+        if(snapshotTaken)
+        {   
+            frame += 1
+            if(frame > timer)
+            {
+                frame = 0
+                redraw = true
+            }
+            //draw the images only once to save time and power
+            if(drawOnce)
+            {
+                //base snapshot
+                image(snapshot,snapshot_x+x_modifier,snapshot_y,image_width,image_height,true)
+                
+                //greyscale + brightness
+                greyscale(snapshot,true)
+                
+                //rgb channel
+                channelFilter(snapshot,"RED",snapshot_x,snapshot_y + y_modifier,true)
+                channelFilter(snapshot,"GREEN",snapshot_x + x_modifier,snapshot_y + y_modifier,true)
+                channelFilter(snapshot,"BLUE",snapshot_x + 2*(x_modifier),snapshot_y + y_modifier,true)
+
+                //base snapshot reshow
+                image(snapshot,snapshot_x,snapshot_y+3*y_modifier,image_width,image_height,true)
+
+                //color space swaps
+                rgbToCMY(snapshot,snapshot_x + x_modifier,snapshot_y+3*y_modifier,true)
+                rgbToHSV(snapshot,snapshot_x + 2*x_modifier,snapshot_y+3*y_modifier,true)
+
+                //disable the bool so it only draw once per snapshot
+                drawOnce = false
+            }
+            
+            //redraw this every x seconds to show the updated image
+            if(redraw)
+            {
+                //rgb thresholding
+                var buffer = channelFilter(snapshot,"RED",0,0,false)
+                buffer = threshold(buffer,red_threshold_slider,snapshot_x,snapshot_y + 2*y_modifier,true)
+                var buffer = channelFilter(snapshot,"GREEN",0,0,false)
+                buffer = threshold(buffer,green_threshold_slider,snapshot_x+x_modifier,snapshot_y + 2*y_modifier,true)
+                var buffer = channelFilter(snapshot,"BLUE",0,0,false)
+                buffer = threshold(buffer,blue_threshold_slider,snapshot_x+2*x_modifier,snapshot_y + 2*y_modifier,true)
+                
+                //space thresholding
+                var buffer = rgbToCMY(snapshot,0,0,false)
+                buffer = threshold(buffer,channel1_slider,snapshot_x+x_modifier,snapshot_y+4*y_modifier,true)
+                var buffer = rgbToHSV(snapshot,0,0,false)
+                buffer = threshold(buffer,channel2_slider,snapshot_x+2*x_modifier,snapshot_y+4*y_modifier,true)
+
+                //disable the boolean to stop it from redrawing every frame
+                redraw = false
+            }
+
+        }
+    }   
 }
 
+//handles the face detection key toggle
+//the toggleMode is needed because the face detection needs to be drawn every frame
 function keyPressed()
 {
     switch(keyCode)
-    {       
+    {   
+        //1
         case 49:
             toggleMode = 1
             push()
@@ -158,32 +232,48 @@ function keyPressed()
             rect(snapshot_x,snapshot_y+4*y_modifier,image_width,image_height)
             pop()
             break
+        //2
         case 50:
             toggleMode = 2
             break
+        //3
         case 51:
             toggleMode = 3
             break
+        //4
         case 52:
             toggleMode = 4
             break
+        //5
         case 53:
             toggleMode = 5
+            break
+        //6
+        case 54:
+            toggleMode = 6
             break
     }
 }
 
+//function that handles the snapshot taken
 function takeSnapshot()
 {
+    //setting the booleans
     snapshotTaken = true
     drawOnce = true
-    snapshot = video.get()
     redraw = true
+    //writes the curr video capture to the snapshot
+    snapshot = video.get()
+
+    //inits/resets the frame var to 0 on new snapshot
     frame = 0
+    
+    //reinit the video capture to show the curr capture image
     video = createCapture(VIDEO)
     video.hide()
 }
 
+//copys the snapshot to the buffer
 function copy_image(snapshot,buffer)
 {
     
@@ -204,6 +294,7 @@ function copy_image(snapshot,buffer)
     return buffer
 }
 
+//the greyscale function
 function greyscale(snapshot,display)
 {
     push()
@@ -221,11 +312,23 @@ function greyscale(snapshot,display)
             var pixelGreen = buffer.pixels[pixelIndex + 1]
             var pixelBlue = buffer.pixels[pixelIndex + 2]
             var pixelAlpha = buffer.pixels[pixelIndex + 3]
+
+            //increase the alpha by 20% and check if it goes over 255
+            if (pixelAlpha * 1.2 > 255)
+            {
+                //if yes set the alpha to 255
+                pixelAlpha = 255
+            }
+            else
+            {
+                pixelAlpha *= 1.2
+            }
             
             var ave = (pixelRed + pixelBlue + pixelGreen) / 3
             buffer.pixels[pixelIndex + 0] = ave
             buffer.pixels[pixelIndex + 1] = ave
             buffer.pixels[pixelIndex + 2] = ave
+            buffer.pixels[pixelIndex + 3] = pixelAlpha
         }
     }
     buffer.updatePixels()
@@ -242,6 +345,7 @@ function greyscale(snapshot,display)
     
 }
 
+//the rgb channel filters
 function channelFilter(snapshot,type,position_x,position_y,display)
 {
     var buffer = createImage(snapshot.width,snapshot.height)
@@ -257,16 +361,20 @@ function channelFilter(snapshot,type,position_x,position_y,display)
             buffer.pixels[pixelIndex + 1 ] = snapshot.pixels[pixelIndex + 1]
             buffer.pixels[pixelIndex + 2 ] = snapshot.pixels[pixelIndex + 2]
             buffer.pixels[pixelIndex + 3 ] = snapshot.pixels[pixelIndex + 3]
+
+            //if the filter type is to be red
             if(type == "RED")
             {
                 buffer.pixels[pixelIndex + 1] = 0
                 buffer.pixels[pixelIndex + 2] = 0
             }
+            //if the filter type is to be green
             else if (type == "GREEN")
             {
                 buffer.pixels[pixelIndex + 0] = 0
                 buffer.pixels[pixelIndex + 2] = 0
             }
+            //if the filter type is to be blue
             else if(type == "BLUE")
             {
                 buffer.pixels[pixelIndex + 0] = 0
@@ -276,6 +384,8 @@ function channelFilter(snapshot,type,position_x,position_y,display)
         }
     }
     buffer.updatePixels()
+
+    //if the intent is to display
     if(display)
     {
         image(buffer,position_x,position_y,image_width,image_height)
@@ -286,6 +396,7 @@ function channelFilter(snapshot,type,position_x,position_y,display)
     }
     
 }
+
 
 function threshold(buffer,slider,position_x,position_y,display)
 {
@@ -360,7 +471,6 @@ function rgbToCMY(snapshot,position_x,position_y,display)
     {
         return buffer
     }
-
 }
 
 function rgbToHSV(snapshot,position_x,position_y,display)
@@ -424,12 +534,93 @@ function rgbToHSV(snapshot,position_x,position_y,display)
 
     if(display)
     {
-        image(buffer,position_x,position_y,snapshot.width,snapshot.height,true)
+        image(buffer,position_x,position_y,image_width,image_height,true)
     }
     else
     {
         return buffer
     }
+}
+
+function blurImage(detection)
+{
+    var buffer = createImage(detection.width,detection.height)
+    buffer = copy_image(detection,buffer)
+    buffer.loadPixels()
+    for(var x = 0;x < buffer.height;x++)
+    {
+        for(var y = 0;y < buffer.width;y++)
+        {
+            var pixelIndex = ((buffer.width * y) + x) * 4
+            
+            var c = convolution(x,y,matrix,matrix.length,buffer)
+
+            buffer.pixels[pixelIndex + 0 ] = c[0]
+            buffer.pixels[pixelIndex + 1 ] = c[1]
+            buffer.pixels[pixelIndex + 2 ] = c[2]
+            buffer.pixels[pixelIndex + 3 ] = 255
+
+        }
+    }
+    buffer.updatePixels()
+    return buffer
+}
+
+function convolution(x,y,matrix,matrixSize,buffer)
+{
+    var totalRed = 0
+    var totalGreen = 0
+    var totalBlue = 0
+
+    var offset = floor(matrixSize/2)
+
+    for(var i = 0;i < matrixSize;i++)
+    {
+        for(var j = 0;j < matrixSize;j++)
+        {
+            var yLoc = y + j - offset
+            var xLoc = x + i - offset
+
+            var index = ((buffer.width * yLoc) + xLoc) * 4
+
+            index = constrain(index,0,buffer.pixels.length)
+
+            totalRed += buffer.pixels[index + 0] * matrix[i][j]
+            totalGreen += buffer.pixels[index + 1] * matrix[i][j] 
+            totalBlue += buffer.pixels[index + 2] * matrix[i][j] 
+        }
+    }
+
+    return [totalRed,totalGreen,totalBlue]
+}
+
+function pixelate(detection,face)
+{
+    var buffer = createImage(detection.width,detection.height)
+    buffer = copy_image(detection,buffer)
+    buffer.loadPixels()
+    push()
+    noStroke()
+    for(var x = 0;x < buffer.width;x+=5)
+    {
+        for(var y = 0;y < buffer.height;y+=5)
+        {
+            var pixelIndex = ((buffer.width * y) + x) * 4
+
+            var red = buffer.pixels[pixelIndex + 0]
+            var green = buffer.pixels[pixelIndex + 1]
+            var blue = buffer.pixels[pixelIndex + 2]
+            var alpha = buffer.pixels[pixelIndex + 3]
+            
+            fill(red,green,blue,alpha)
+            // buffer.set(x,y,5)
+            square(x + snapshot_x+face[0],face[1]+y + snapshot_y+4*y_modifier,5)
+
+        }
+    }
+    // buffer.updatePixels()
+    pop()
+    return buffer
 }
 
 function faceDetection(video,mode)
@@ -439,7 +630,7 @@ function faceDetection(video,mode)
     
     image(video,snapshot_x,snapshot_y+4*y_modifier,image_width,image_height,true)
     var buffer = createImage(video.width,video.height)
-    //faceImg.copy(video,snapshot_x,snapshot_y+4*y_modifier,image_width,image_height,snapshot_x,snapshot_y+4*y_modifier,image_width,image_height)
+
     buffer = copy_image(video,buffer)
     faces = detector.detect(buffer.canvas)
     strokeWeight(2)
@@ -450,27 +641,31 @@ function faceDetection(video,mode)
         var face = faces[i]
         if(face[4] > 4)
         {
-            if(mode == 2)
+            var detection = createImage(Math.round(face[2]),Math.round(face[3]))
+            var detection_size = [Math.ceil((face[2]/10))*10,Math.ceil((face[3]/10))*10]
+            detection = get(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,detection_size[0],detection_size[1])
+            if(mode == "NORMAL")
             {
                 rect(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,face[2],face[3])
             }
-            if(mode == 3)
+            if(mode == "GREYSCALE")
             {
-                //console.log(pixelDensity())
-                var detection = createImage(Math.round(face[2]),Math.round(face[3]))
-                detection = get(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,Math.round(face[2]),Math.round(face[3]))
                 detection = greyscale(detection,false)
                 image(detection,face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier)
-                //console.log(Math.round(face[2]),Math.round(face[3]))
-                //rect(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,face[2],face[3])
-                // var detection
-                // detection.copy(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,face[2],face[3])
             }
-            if(mode == 5)
+            if(mode == "BLUR")
             {
-                var detection = createImage(Math.round(face[2]),Math.round(face[3]))
-                detection = get(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,Math.round(face[2]),Math.round(face[3]))
-                rgbToHSV(detection,face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,true)
+                detection = blurImage(detection)
+                image(detection,face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier)
+            }
+            if(mode == "HSV")
+            {
+                detection = rgbToHSV(detection,0,0,false)
+                image(detection,face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier)
+            }
+            if(mode == "PIXELATE")
+            {
+                detection = pixelate(detection,face)
             }
 
         }
@@ -478,11 +673,177 @@ function faceDetection(video,mode)
     pop()
 }
 
+//handles the user updating the timer
+function enterNewTimer()
+{
+    //if the intent is to have no timer
+    if (timer_textField.value == 0)
+    {
+        timer = timer_textField.value()
+    }
+    else
+    {
+        timer = timer_textField.value() * 60
+    }
+}
+
+//extra feature
+function backgroundSubtraction(video)
+{
+    push()
+    
+    rect(640+85,snapshot_y + 2*(y_modifier)+image_height+35,30,20)
+    text("BGS Threshold "+bgs_slider.value(),640,snapshot_y + 2*(y_modifier)+image_height+50)
+    fill(0)
+    //draw a white rect over where the detection loc will be
+    rect(video.width,0,video.width,video.height)
+    
+    //show the video cap
+    image(video, 0, 0);
+
+    //init the curr img
+    currImg = createImage(video.width, video.height)
+    currImg = copy_image(video,currImg)
+    //currImg.copy(video, 0, 0, video.width, video.height, 0, 0, video.width, video.height);
+
+    //init the diff img
+    diffImg = createImage(video.width, video.height);
+    diffImg.loadPixels();
+
+    //get the threshold to compare the pixels at
+    var bgs_threshold = bgs_slider.value();
+
+    //if the current cycle is on the 2nd frame where there is a backlog
+    if (typeof backImg !== 'undefined') 
+    {
+        backImg.loadPixels();
+        currImg.loadPixels();
+        for (var x = 0; x < currImg.width; x += 1) 
+        {
+            for (var y = 0; y < currImg.height; y += 1) 
+            {
+                var index = (x + (y * currImg.width)) * 4;
+
+                //get the curr img pixel val
+                var redSource = currImg.pixels[index + 0];
+                var greenSource = currImg.pixels[index + 1];
+                var blueSource = currImg.pixels[index + 2];
+
+                //get the previous img pixel val
+                var redBack = backImg.pixels[index + 0];
+                var greenBack = backImg.pixels[index + 1];
+                var blueBack = backImg.pixels[index + 2];
+
+                var d = dist(redSource, greenSource, blueSource, redBack, greenBack, blueBack);
+                
+                //if there is enough difference between both pixels from both frames
+                //white pixels on a black background if detected
+                if (d > bgs_threshold) 
+                {
+                    //draw the pixel white
+                    diffImg.pixels[index + 0] = 255;
+                    diffImg.pixels[index + 1] = 255;
+                    diffImg.pixels[index + 2] = 255;
+                    diffImg.pixels[index + 3] = 255;
+                } 
+                else 
+                {
+                    //draw the pixel black
+                    diffImg.pixels[index + 0] = 0;
+                    diffImg.pixels[index + 1] = 0;
+                    diffImg.pixels[index + 2] = 0;
+                    diffImg.pixels[index + 3] = 0;
+                }
+            }
+        }
+    }
+    fill(255)
+    //update the diff img to be displayed
+    diffImg.updatePixels();
+    image(diffImg, video.width, 0);
+
+    //init/reinit the previous frame for the next iter
+    backImg = createImage(video.width, video.height);
+    backImg = copy_image(currImg,backImg)
+    //backImg.copy(video, 0, 0, video.width, video.height, 0, 0, video.width, video.height);
+    pop()
+}
+
+//handles the toggling of the bgs
+//needed as the bgs takes a lot of canvas space to illustrate clearly
+function toggleBGS()
+{
+    //if the intent is to show the bgs
+    if(bgs_toggle == false)
+    {
+        bgs_toggle = true
+        
+        //repaint the background white once for blank canvas
+        background(255);
+
+        //set all the visibility for the widgets
+        red_threshold_slider.hide()
+        blue_threshold_slider.hide()
+        green_threshold_slider.hide()
+        channel1_slider.hide()
+        channel2_slider.hide()
+        button.hide()
+        textField_button.hide()
+        timer_textField.hide()
+        bgs_slider.show()
+    }
+    //if the intent is to show the main functions
+    else
+    {
+        //repaint the background white once for blank canvas
+        background(255)
+        
+        //reinit the video cap
+        video = createCapture(VIDEO)
+        video.hide()
+
+        //resets the var 
+        bgs_toggle = false
+        snapshotTaken = false
+        frame = 0
+
+        //redraw/show the widgets and headers
+        drawTextCaptions()
+        red_threshold_slider.show()
+        blue_threshold_slider.show()
+        green_threshold_slider.show()
+        channel1_slider.show()
+        channel2_slider.show()
+        button.show()
+        textField_button.show()
+        timer_textField.show()
+        bgs_slider.hide()
+    }
+}
+
+//helper functions//
+function distSquared(x1, y1, z1, x2, y2, z2)
+{
+    var d = (x2-x1)*(x2-x1) + (y2-y1)*(y2-y1) + (z2-z1)*(z2-z1);
+    return d;
+}
+
+//draw the header texts
 function drawTextCaptions()
 {
+    push()
+    fill(0)
     textFont('Callibri',15)
 
-    text("Time passed:",width/2 + 100,200)
+    text("Time passed:",button_x,button_y-100)
+    text("Enter new refresh",button_x,button_y-80)
+    text("Face detection Controls",button_x,button_y+button.height+50)
+    text("1 - No face detection",button_x,button_y+button.height+70)
+    text("2 - Run normal face detection",button_x,button_y+button.height+90)
+    text("3 - Run greyscaled detection",button_x,button_y+button.height+110)
+    text("4 - Run blur detection",button_x,button_y+button.height+130)
+    text("5 - Run colourspace detection",button_x,button_y+button.height+150)
+    text("6 - Run pixelate detection",button_x,button_y+button.height+170)
 
     text("Webcam Footage",snapshot_x,snapshot_y-10)
     text("Snapshot",snapshot_x+x_modifier,snapshot_y-10)
@@ -504,24 +865,29 @@ function drawTextCaptions()
     text("Space Threshold",snapshot_x + x_modifier,snapshot_y-10+4*(y_modifier))
     text("Space Threshold",snapshot_x + 2*x_modifier,snapshot_y-10+4*(y_modifier))
 
+    pop()
 }
 
 function redrawSliderVal()
 {
+    push()
     fill(255)
     noStroke()
-    square(button_x+80,button_y+80,30)
+    //draw a white background behind the value
+    rect(button_x+button.width-10,button_y-115,40,20)
     square(snapshot_x+96 ,snapshot_y-20-10+2*(y_modifier),30)
     square(snapshot_x + 110 + x_modifier ,snapshot_y-20-10+2*(y_modifier),30)
     square(snapshot_x + 100 + 2*x_modifier ,snapshot_y-20-10+2*(y_modifier),30)
     square(snapshot_x + 110 + x_modifier ,snapshot_y-20-10+4*(y_modifier),30)
     square(snapshot_x + 100 + 2*x_modifier ,snapshot_y-20-10+4*(y_modifier),30)
+    
+    //draw the number vals
     fill(0)
-
-    text(str(frame+2),width/2 + 180,200)
+    text(str(Math.round((frame+2)/60)) + " secs",button_x+button.width-10,button_y-100)
     text(str(red_threshold_slider.value()),snapshot_x+100 ,snapshot_y-10+2*(y_modifier))
     text(str(green_threshold_slider.value()),snapshot_x + 114 + x_modifier ,snapshot_y-10+2*(y_modifier))
     text(str(blue_threshold_slider.value()),snapshot_x + 104 + 2*x_modifier ,snapshot_y-10+2*(y_modifier))
     text(str(channel1_slider.value()),snapshot_x + 114 + x_modifier ,snapshot_y-10+4*(y_modifier))
     text(str(channel2_slider.value()),snapshot_x + 104 + 2*x_modifier ,snapshot_y-10+4*(y_modifier))
+    pop()
 }
