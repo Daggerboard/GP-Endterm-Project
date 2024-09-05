@@ -28,6 +28,7 @@ var blue_threshold_slider
 var channel1_slider
 var channel2_slider
 var bgs_slider
+var bgs_detection_slider
 
 var classifier = objectdetect.frontalface
 var scaleFactor = 1.2
@@ -103,6 +104,10 @@ function setup()
     bgs_slider = createSlider(0,255,125)
     bgs_slider.position(640,snapshot_y + 2*(y_modifier)+image_height)    
     bgs_slider.hide()
+
+    bgs_detection_slider = createSlider(0,10,1)
+    bgs_detection_slider.position(640,snapshot_y + 2*(y_modifier)+image_height+100)
+    bgs_detection_slider.hide()
 
     //textfield init
     timer_textField = createInput('0','number')
@@ -678,6 +683,9 @@ function backgroundSubtraction(video)
     noStroke()
     rect(640,snapshot_y + 2*(y_modifier)+image_height+35,120,20)
     text("BGS Threshold "+bgs_slider.value(),640,snapshot_y + 2*(y_modifier)+image_height+50)
+
+    rect(640,snapshot_y + 2*(y_modifier)+image_height+130,130,20)
+    text("Detection Threshold "+bgs_detection_slider.value(),640,snapshot_y + 2*(y_modifier)+image_height+140)
     fill(0)
     //draw a white rect over where the detection loc will be
     rect(video.width,0,video.width,video.height)
@@ -697,6 +705,8 @@ function backgroundSubtraction(video)
     //get the threshold to compare the pixels at
     var bgs_threshold = bgs_slider.value();
 
+    var totalFrames = 0
+    var detectedFrames = 0
     //if the current cycle is on the 2nd frame where there is a backlog
     if (typeof backImg !== 'undefined') 
     {
@@ -706,6 +716,7 @@ function backgroundSubtraction(video)
         {
             for (var y = 0; y < currImg.height; y += 1) 
             {
+                totalFrames += 1
                 var index = (x + (y * currImg.width)) * 4;
 
                 //get the curr img pixel val
@@ -725,6 +736,7 @@ function backgroundSubtraction(video)
                 if (d > bgs_threshold) 
                 {
                     //draw the pixel white
+                    detectedFrames += 1
                     diffImg.pixels[index + 0] = 255;
                     diffImg.pixels[index + 1] = 255;
                     diffImg.pixels[index + 2] = 255;
@@ -750,6 +762,32 @@ function backgroundSubtraction(video)
     backImg = createImage(video.width, video.height);
     backImg = copy_image(currImg,backImg)
     //backImg.copy(video, 0, 0, video.width, video.height, 0, 0, video.width, video.height);
+
+    var percentage = (detectedFrames/totalFrames)*100
+    if(percentage > bgs_detection_slider.value())
+    {
+        push()
+        
+        fill(255)
+    
+        rect(640,snapshot_y + 2*(y_modifier)+image_height+65,170,50)
+        fill(0)
+        stroke(1,1)
+        console.log("Movement Detected")
+        
+        text("Movement Detected ",640,snapshot_y + 2*(y_modifier)+image_height+75)
+        text("Last Capture Percentage "+Math.round(percentage*100)/100,640,snapshot_y + 2*(y_modifier)+image_height+90)
+        
+        pop()
+    }
+    else
+    {
+        noStroke()
+        fill(255)
+        console.log("No Movement")
+        rect(640,snapshot_y + 2*(y_modifier)+image_height+65,170,15)
+    }
+
     pop()
 }
 
@@ -775,6 +813,7 @@ function toggleBGS()
         textField_button.hide()
         timer_textField.hide()
         bgs_slider.show()
+        bgs_detection_slider.show()
     }
     //if the intent is to show the main functions
     else
@@ -802,6 +841,7 @@ function toggleBGS()
         textField_button.show()
         timer_textField.show()
         bgs_slider.hide()
+        bgs_detection_slider.hide()
     }
 }
 
