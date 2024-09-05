@@ -1,6 +1,9 @@
-/////////////////////////////////////
-// COURSERA GRAPHICS PROGRAMMING
-/////////////////////////////////////
+/*
+Commentary
+
+
+
+*/
 var video;
 var button;
 var snapshotTaken = false
@@ -236,7 +239,6 @@ function keyPressed()
 //function that handles the snapshot taken
 function takeSnapshot()
 {
-    //alert("Alert")
     //setting the booleans
     snapshotTaken = true
     drawOnce = true
@@ -597,7 +599,6 @@ function pixelate(detection,face)
 
         }
     }
-    // buffer.updatePixels()
     pop()
     return buffer
 }
@@ -674,8 +675,8 @@ function enterNewTimer()
 function backgroundSubtraction(video)
 {
     push()
-    
-    rect(640+85,snapshot_y + 2*(y_modifier)+image_height+35,30,20)
+    noStroke()
+    rect(640,snapshot_y + 2*(y_modifier)+image_height+35,120,20)
     text("BGS Threshold "+bgs_slider.value(),640,snapshot_y + 2*(y_modifier)+image_height+50)
     fill(0)
     //draw a white rect over where the detection loc will be
@@ -818,6 +819,7 @@ function drawTextCaptions()
     fill(0)
     textFont('Callibri',15)
 
+    text("Use the timer to draw every x seconds if there are performance issues\nSet Timer to 0 to draw every frame. Default Timer is 2 seconds",button_x,button_y-140)
     text("Time passed:",button_x,button_y-100)
     text("Enter new refresh timer",button_x,button_y-80)
     text("Face detection Controls",button_x,button_y+button.height+50)
