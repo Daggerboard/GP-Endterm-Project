@@ -1,21 +1,49 @@
 /*
 Commentary
 
+For the colour channels, I have used CMY and HSV conversions.
 
+• Discuss your findings e.g. image thresholding using each colour channel
+From what I gathered each image thresholding performs differently when given the same thresholding parameters because of the different colour values for the 2 different channels. 
+In this project, I chose to do HSV and compared it to a random colour space which was CMY. Upon analysis the HSV channel would be better than the CMY channel since it managed to separate based on the light intensity(V).
+
+• Also discuss your extension and why it is a unique idea
+My extension is to use background subtraction to aid in object detection. How it works is that it will be performed on the video feed and any detection would be captured and saved in a folder for further use.
+This idea is unique because I believe that the background subtraction can help optimize the object detection process by reducing the computation power needed. 
+A model would require performing on every frame of a video by itself while background subtraction optimized would perform better on every frame in comparison.
+
+• What problems have you faced and were you able to solve them?
+The problems I faced during this project were performance issues and being limited in by p5.js when doing my extension. 
+
+The first problem with performance is because there was a lot of images copying and thresholding done at every frame, 
+I calculated that at best the time complexity was O(n*m) at best (n=width,m=height) per frame and doing those 60 times just to display 1 second worth of image thresholding which also affects the face detection performance. 
+The face detection process itself is already inefficient hence, I decided to find a solution. 
+My solution to this problem was to have a timer that would keep track of the frames that have passed and redraw only the thresholding every 2 seconds or depending on the time the user enters the text field.
+
+The second problem is that due to the limitations of p5.js, I am unable to save images to a specific folder using save() due to restriction for browser security in p5.js. 
+Since this is a matter of security, I am unable to find a workaround. 
+
+• Were you on target to successfully complete your project? If not, how would you address the issue/s and do things differently?
+I managed to successfully complete my project except for some restrictions on p5.js. For any issues faced, I would solve the issue by using Python instead of JavaScript and p5.js.
 
 */
+
+//Initialising global var
 var video;
 var button;
 var snapshotTaken = false
 var snapshot
 var drawOnce = false
 
+//const var used to calculate image layout
 var image_width = 160
 var image_height = 120
 var snapshot_x = 50
 var snapshot_y = 50
 var x_modifier = image_width + 20
 var y_modifier = image_height + 40
+
+//component variables
 var button_x
 var button_y 
 var bgs_button
@@ -30,43 +58,39 @@ var channel2_slider
 var bgs_slider
 var bgs_detection_slider
 
+//face detection var
 var classifier = objectdetect.frontalface
 var scaleFactor = 1.2
 var detector
 var faceImg
 var faces
 
+//timer variables
 var frame = 0
 var timer = 120
 var redraw = false
 
+//convolution matrix
 var matrix = [
     [1/16,2/16,1/16],
     [2/16,4/16,2/16],
     [1/16,2/16,1/16]
 ]
 
+//background subtraction variables
 var bgs_toggle = false
 var currImg
 var backImg
 var diffImg
-
-// var matrix = [
-//     [1/256,4/256,6/256,4/256,1/256],
-//     [4/256,16/256,24/256,16/256,4/256],
-//     [6/256,24/256,36/256,24/256,6/256],
-//     [4/256,16/256,24/256,16/256,4/256],
-//     [1/256,4/256,6/256,4/256,1/256]
-// ]
-
 var toggleMode = "NONE"
+
 
 function setup() 
 {
     background(255);
     createCanvas(1280, 800);
 
-    //control button location
+    //control buttons location
     button_x = 640
     button_y = snapshot_y + 2*(y_modifier)+image_height
     
@@ -123,7 +147,10 @@ function setup()
     drawTextCaptions()
 }
 
-////////////////////////////////////
+/**
+Upon clicking the snapshot button, non threshold images would only be drawn once while threshold images would be drawn every x seconds if theres a timter
+This is to reduce the lag which will occur and any unneccesarry redrawing of the non-threshold images
+*/
 function draw() 
 {
     //if the bgs is toggled,show only the bgs
@@ -202,8 +229,10 @@ function draw()
     }   
 }
 
-//handles the face detection key toggle
-//the toggleMode is needed because the face detection needs to be drawn every frame
+/*
+handles the face detection key toggle
+the toggleMode is needed because the face detection needs to be drawn every frame
+*/
 function keyPressed()
 {
     switch(keyCode)
@@ -241,25 +270,30 @@ function keyPressed()
     }
 }
 
-//function that handles the snapshot taken
+//function that handles the snapshot button
 function takeSnapshot()
 {
     //setting the booleans
     snapshotTaken = true
     drawOnce = true
     redraw = true
+
     //writes the curr video capture to the snapshot
     snapshot = video.get()
 
     //inits/resets the frame var to 0 on new snapshot
     frame = 0
     
-    //reinit the video capture to show the curr capture image
+    //reinit the video capture to show the current capture for future re-snapshots
     video = createCapture(VIDEO)
     video.hide()
 }
 
-//copys the snapshot to the buffer
+/**
+This function is used to copy an image to a new variable
+I used this over p5.js copy() as it was annoying to always paste the new image over the pre-existing image
+p5.js doesnt have a built in function to only copy the image without the use of a destination location.
+*/
 function copy_image(snapshot,buffer)
 {
     
@@ -331,7 +365,16 @@ function greyscale(snapshot,display)
     
 }
 
-//the rgb channel filters
+/*
+The channelFilter functions takes in extra arguments like type,position_x/y and display to improve code reusability
+rather than creating a channel function for each colour.
+
+snapshot - the image to convert
+type - the colour channel to convert to (red,green,blue)
+position_x/y - the x and y coord of the new image to display at.
+display - a boolean that decides if the image should be displayed or returned
+
+*/
 function channelFilter(snapshot,type,position_x,position_y,display)
 {
     var buffer = createImage(snapshot.width,snapshot.height)
@@ -383,7 +426,15 @@ function channelFilter(snapshot,type,position_x,position_y,display)
     
 }
 
+/*
+This function takes in extra arguments to improve code reusability especially since it will be called multiple times
 
+buffer - image to be thresholded
+slider - the slider that will be responsible for its threshold value
+position_x/y - the x and y coord of the threshold image
+display - boolean that decides if it should be displayed or returned
+
+*/
 function threshold(buffer,slider,position_x,position_y,display)
 {
     push()
@@ -400,6 +451,7 @@ function threshold(buffer,slider,position_x,position_y,display)
             var pixelBlue = buffer.pixels[pixelIndex + 2]
             var pixelAlpha = buffer.pixels[pixelIndex + 3]
             
+            //get the average cell value
             var ave = (pixelRed + pixelBlue + pixelGreen) / 3
             if(ave > slider.value())
             {
@@ -427,6 +479,14 @@ function threshold(buffer,slider,position_x,position_y,display)
     }
 }
 
+/*
+This function converts the img from rgb to CMY. The formula is done by taking the values and subtracting it from 255 as per the formula in the pdf file
+
+snapshot - image to convert
+positon_x/y - coords to display converted image at
+display - boolean deciding to show or return display
+
+*/
 function rgbToCMY(snapshot,position_x,position_y,display)
 {
     var buffer = createImage(snapshot.width,snapshot.height)
@@ -459,6 +519,14 @@ function rgbToCMY(snapshot,position_x,position_y,display)
     }
 }
 
+/*
+This function converts the image into HSV. The formula used is the same as the one described in the pdf
+
+snapshot - image to convert
+positon_x/y - coords to display converted image at
+display - boolean deciding to show or return display
+
+*/
 function rgbToHSV(snapshot,position_x,position_y,display)
 {
     var buffer = createImage(snapshot.width,snapshot.height)
@@ -528,6 +596,12 @@ function rgbToHSV(snapshot,position_x,position_y,display)
     }
 }
 
+/*
+This function returns a blurred image using a 3x3 gaussian matrix
+
+detection - image to blur
+
+*/
 function blurImage(detection)
 {
     var buffer = createImage(detection.width,detection.height)
@@ -552,6 +626,14 @@ function blurImage(detection)
     return buffer
 }
 
+/*
+This function returns the new rgb value of a cell after being called in blurImage
+
+x/y - coord of the pixel
+matrix - the gaussian matrix used
+matrixSize - the size of the matrix
+buffer - the image that is being converted to get the pixel
+*/
 function convolution(x,y,matrix,matrixSize,buffer)
 {
     var totalRed = 0
@@ -580,6 +662,13 @@ function convolution(x,y,matrix,matrixSize,buffer)
     return [totalRed,totalGreen,totalBlue]
 }
 
+/*
+This function pixelates the given image
+
+detection - image to pixelate
+face - the x,y,width,height of the image
+
+*/
 function pixelate(detection,face)
 {
     var buffer = createImage(detection.width,detection.height)
@@ -599,23 +688,29 @@ function pixelate(detection,face)
             var alpha = buffer.pixels[pixelIndex + 3]
             
             fill(red,green,blue,alpha)
-            // buffer.set(x,y,5)
+            //add the face[0] and face[1] to offset to the actual image location
             square(x + snapshot_x+face[0],face[1]+y + snapshot_y+4*y_modifier,5)
 
         }
     }
     pop()
-    return buffer
 }
 
+/*
+This function handles the face detection and all of the alternative modes,
+code is reused here as well
+
+video - the video feed
+mode - a string that decides which mode shall be shown
+*/
 function faceDetection(video,mode)
 {
+    //if nothing is to be shown return nothing
     if(mode=="NONE")
     {
         return 
     }
     push()
-    //rect(snapshot_x,snapshot_y+4*y_modifier,image_width,image_height)
     
     image(video,snapshot_x,snapshot_y+4*y_modifier,image_width,image_height,true)
     var buffer = createImage(video.width,video.height)
@@ -630,9 +725,12 @@ function faceDetection(video,mode)
         var face = faces[i]
         if(face[4] > 4)
         {
+            //get the detected image and copy it
             var detection = createImage(Math.round(face[2]),Math.round(face[3]))
             var detection_size = [Math.ceil((face[2]/10))*10,Math.ceil((face[3]/10))*10]
             detection = get(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,detection_size[0],detection_size[1])
+
+            //perform different functions depending on the mode
             if(mode == "NORMAL")
             {
                 rect(face[0]+snapshot_x,face[1]+snapshot_y+4*y_modifier,face[2],face[3])
@@ -654,7 +752,8 @@ function faceDetection(video,mode)
             }
             if(mode == "PIXELATE")
             {
-                detection = pixelate(detection,face)
+                //detection = pixelate(detection,face)
+                pixelate(detection,face)
             }
 
         }
@@ -662,7 +761,9 @@ function faceDetection(video,mode)
     pop()
 }
 
-//handles the user updating the timer
+/*
+This function handles the refresh timer
+*/
 function enterNewTimer()
 {
     //if the intent is to have no timer
@@ -672,14 +773,24 @@ function enterNewTimer()
     }
     else
     {
+        // * 60 because 1 second is 60 frames
         timer = timer_textField.value() * 60
     }
 }
 
-//extra feature
+/*
+This function performs background substraction on the video feed,
+the xtra feature in the project
+
+video - the current video feed
+
+*/
 function backgroundSubtraction(video)
 {
     push()
+
+    // draw the UI components such as slider values and the text header
+    // a white strokeless rect is drawn before the text so the text wouldnt appear weird as it draws over itself
     noStroke()
     rect(640,snapshot_y + 2*(y_modifier)+image_height+35,120,20)
     text("BGS Threshold "+bgs_slider.value(),640,snapshot_y + 2*(y_modifier)+image_height+50)
@@ -687,6 +798,7 @@ function backgroundSubtraction(video)
     rect(640,snapshot_y + 2*(y_modifier)+image_height+130,130,20)
     text("Detection Threshold "+bgs_detection_slider.value(),640,snapshot_y + 2*(y_modifier)+image_height+140)
     fill(0)
+
     //draw a white rect over where the detection loc will be
     rect(video.width,0,video.width,video.height)
     
@@ -705,8 +817,10 @@ function backgroundSubtraction(video)
     //get the threshold to compare the pixels at
     var bgs_threshold = bgs_slider.value();
 
-    var totalFrames = 0
-    var detectedFrames = 0
+    // variables that will get the total amount of pixels and the number of detected pixels
+    var totalPixels = 0
+    var detectedPixels = 0
+    
     //if the current cycle is on the 2nd frame where there is a backlog
     if (typeof backImg !== 'undefined') 
     {
@@ -736,7 +850,7 @@ function backgroundSubtraction(video)
                 if (d > bgs_threshold) 
                 {
                     //draw the pixel white
-                    detectedFrames += 1
+                    detectedPixels += 1
                     diffImg.pixels[index + 0] = 255;
                     diffImg.pixels[index + 1] = 255;
                     diffImg.pixels[index + 2] = 255;
@@ -754,6 +868,7 @@ function backgroundSubtraction(video)
         }
     }
     fill(255)
+    
     //update the diff img to be displayed
     diffImg.updatePixels();
     image(diffImg, video.width, 0);
@@ -761,9 +876,8 @@ function backgroundSubtraction(video)
     //init/reinit the previous frame for the next iter
     backImg = createImage(video.width, video.height);
     backImg = copy_image(currImg,backImg)
-    //backImg.copy(video, 0, 0, video.width, video.height, 0, 0, video.width, video.height);
 
-    var percentage = (detectedFrames/totalFrames)*100
+    var percentage = (detectedPixels/totalPixels)*100
     if(percentage > bgs_detection_slider.value())
     {
         push()
@@ -773,7 +887,6 @@ function backgroundSubtraction(video)
         rect(640,snapshot_y + 2*(y_modifier)+image_height+65,170,50)
         fill(0)
         stroke(1,1)
-        console.log("Movement Detected")
         
         text("Movement Detected ",640,snapshot_y + 2*(y_modifier)+image_height+75)
         text("Last Capture Percentage "+Math.round(percentage*100)/100,640,snapshot_y + 2*(y_modifier)+image_height+90)
@@ -784,15 +897,17 @@ function backgroundSubtraction(video)
     {
         noStroke()
         fill(255)
-        console.log("No Movement")
+
         rect(640,snapshot_y + 2*(y_modifier)+image_height+65,170,15)
     }
 
     pop()
 }
 
-//handles the toggling of the bgs
-//needed as the bgs takes a lot of canvas space to illustrate clearly
+/*
+This functions handles the canvas state on to show the main functions or the extra features
+
+*/
 function toggleBGS()
 {
     //if the intent is to show the bgs
@@ -898,6 +1013,7 @@ function redrawSliderVal()
     push()
     fill(255)
     noStroke()
+    
     //draw a white background behind the value
     rect(button_x+button.width-10,button_y-115,40,20)
     square(snapshot_x+96 ,snapshot_y-20-10+2*(y_modifier),30)
