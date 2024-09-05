@@ -55,7 +55,7 @@ var diffImg
 //     [1/256,4/256,6/256,4/256,1/256]
 // ]
 
-var toggleMode
+var toggleMode = "NONE"
 
 function setup() 
 {
@@ -86,15 +86,15 @@ function setup()
     textField_button.mouseClicked(enterNewTimer)
 
     //sliders init
-    red_threshold_slider = createSlider(0,255,125)
+    red_threshold_slider = createSlider(0,255,25)
     red_threshold_slider.position(snapshot_x ,snapshot_y+2*(y_modifier)+image_height)
-    green_threshold_slider = createSlider(0,255,125)
+    green_threshold_slider = createSlider(0,255,25)
     green_threshold_slider.position(snapshot_x+x_modifier,snapshot_y + 2*(y_modifier)+image_height)
-    blue_threshold_slider = createSlider(0,255,125)
+    blue_threshold_slider = createSlider(0,255,25)
     blue_threshold_slider.position(snapshot_x+(2*x_modifier),snapshot_y + 2*(y_modifier)+image_height)
-    channel1_slider = createSlider(0,255,125)
+    channel1_slider = createSlider(0,255,25)
     channel1_slider.position(snapshot_x+x_modifier,snapshot_y + 4*(y_modifier)+image_height)
-    channel2_slider = createSlider(0,255,125)
+    channel2_slider = createSlider(0,255,25)
     channel2_slider.position(snapshot_x+2*x_modifier,snapshot_y + 4*(y_modifier)+image_height)
 
     bgs_slider = createSlider(0,255,125)
@@ -102,7 +102,7 @@ function setup()
     bgs_slider.hide()
 
     //textfield init
-    timer_textField = createInput('2','number')
+    timer_textField = createInput('0','number')
     timer_textField.attribute('placeholder','enter in sec')
     timer_textField.position(button_x,button_y-70)
     timer_textField.size(button.width)
@@ -133,29 +133,7 @@ function draw()
         image(video, snapshot_x, snapshot_y,image_width,image_height,true);
         
         //handle the current face detection mode
-        switch(toggleMode)
-        {
-            case 2:
-                //regular detection
-                faceDetection(video,"NORMAL")
-                break
-            case 3:
-                //greyscaled detection
-                faceDetection(video,"GREYSCALE")
-                break
-            case 4:
-                //blur detection
-                faceDetection(video,"BLUR")
-                break
-            case 5:
-                //hsv detection
-                faceDetection(video,"HSV")
-                break
-            case 6:
-                //pixelate detection
-                faceDetection(video,"PIXELATE")
-            
-        }
+        faceDetection(video,toggleMode)
         
         //if the snapshot has been taken
         if(snapshotTaken)
@@ -224,7 +202,7 @@ function keyPressed()
     {   
         //1
         case 49:
-            toggleMode = 1
+            toggleMode = "NONE"
             push()
             fill(255)
             video = createCapture(VIDEO)
@@ -234,23 +212,23 @@ function keyPressed()
             break
         //2
         case 50:
-            toggleMode = 2
+            toggleMode = "NORMAL"
             break
         //3
         case 51:
-            toggleMode = 3
+            toggleMode = "GREYSCALE"
             break
         //4
         case 52:
-            toggleMode = 4
+            toggleMode = "BLUR"
             break
         //5
         case 53:
-            toggleMode = 5
+            toggleMode = "HSV"
             break
         //6
         case 54:
-            toggleMode = 6
+            toggleMode = "PIXELATE"
             break
     }
 }
@@ -258,6 +236,7 @@ function keyPressed()
 //function that handles the snapshot taken
 function takeSnapshot()
 {
+    //alert("Alert")
     //setting the booleans
     snapshotTaken = true
     drawOnce = true
@@ -625,8 +604,12 @@ function pixelate(detection,face)
 
 function faceDetection(video,mode)
 {
+    if(mode=="NONE")
+    {
+        return 
+    }
     push()
-    rect(snapshot_x,snapshot_y+4*y_modifier,image_width,image_height)
+    //rect(snapshot_x,snapshot_y+4*y_modifier,image_width,image_height)
     
     image(video,snapshot_x,snapshot_y+4*y_modifier,image_width,image_height,true)
     var buffer = createImage(video.width,video.height)
@@ -836,7 +819,7 @@ function drawTextCaptions()
     textFont('Callibri',15)
 
     text("Time passed:",button_x,button_y-100)
-    text("Enter new refresh",button_x,button_y-80)
+    text("Enter new refresh timer",button_x,button_y-80)
     text("Face detection Controls",button_x,button_y+button.height+50)
     text("1 - No face detection",button_x,button_y+button.height+70)
     text("2 - Run normal face detection",button_x,button_y+button.height+90)
